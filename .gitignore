@@ -1,0 +1,12 @@
+.DS_Store
+*.swp
+*.swo
+
+# Xcode user and build state
+DerivedData/
+build/
+*.xcuserstate
+xcuserdata/
+
+# Screensaver build artifacts
+*.saver
