@@ -67,7 +67,7 @@ final class MurmurationSaverView: ScreenSaverView {
     private var specialSlider: NSSlider?
     private var specialLabel: NSTextField?
 
-    required init?(frame: NSRect, isPreview: Bool) {
+    required override init?(frame: NSRect, isPreview: Bool) {
         super.init(frame: frame, isPreview: isPreview)
         animationTimeInterval = 1.0 / 60.0
         loadDefaults()
@@ -76,6 +76,13 @@ final class MurmurationSaverView: ScreenSaverView {
             showDebugHUD = false
             cameraIntensity = min(cameraIntensity, 0.8)
         }
+        initializeBoids(in: bounds)
+    }
+
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        animationTimeInterval = 1.0 / 60.0
+        loadDefaults()
         initializeBoids(in: bounds)
     }
 
@@ -262,16 +269,16 @@ final class MurmurationSaverView: ScreenSaverView {
         return (left, right)
     }
 
-    private func currentCameraTransform(in rect: CGRect) -> (transform: AffineTransform, zoom: CGFloat) {
+    private func currentCameraTransform(in rect: CGRect) -> (transform: NSAffineTransform, zoom: CGFloat) {
         let intensity = cameraIntensity
         let driftX = sin(simulationTime * 0.17) * rect.width * 0.018 * intensity
         let driftY = cos(simulationTime * 0.14) * rect.height * 0.014 * intensity
         let zoom = 1.0 + sin(simulationTime * 0.22) * 0.022 * intensity
 
-        var t = AffineTransform.identity
-        t.translate(x: rect.midX + driftX, y: rect.midY + driftY)
-        t.scale(zoom)
-        t.translate(x: -rect.midX, y: -rect.midY)
+        let t = NSAffineTransform()
+        t.translateX(by: rect.midX + driftX, yBy: rect.midY + driftY)
+        t.scale(by: zoom)
+        t.translateX(by: -rect.midX, yBy: -rect.midY)
         return (t, zoom)
     }
 
@@ -481,7 +488,7 @@ final class MurmurationSaverView: ScreenSaverView {
         let flow = intensity(for: mode, kind: .flow)
         let chaos = intensity(for: mode, kind: .chaos)
         let special = intensity(for: mode, kind: .special)
-        let text = "Mode: \(mode.rawValue)  Count: \(boidCount)  Cam: \(cameraIntensity.formatted(.number.precision(.fractionLength(2))))\nFlow: \(flow.formatted(.number.precision(.fractionLength(2))))  Chaos: \(chaos.formatted(.number.precision(.fractionLength(2))))  Special: \(special.formatted(.number.precision(.fractionLength(2))))\nKeys: M/N mode  +/- count  [/] camera  R reset  D hud"
+        let text = "Mode: \(mode.rawValue)  Count: \(boidCount)  Cam: \(fmt2(cameraIntensity))\nFlow: \(fmt2(flow))  Chaos: \(fmt2(chaos))  Special: \(fmt2(special))\nKeys: M/N mode  +/- count  [/] camera  R reset  D hud"
         (text as NSString).draw(in: hudRect.insetBy(dx: 10, dy: 10), withAttributes: attrs)
     }
 
@@ -698,7 +705,7 @@ final class MurmurationSaverView: ScreenSaverView {
         countSlider?.integerValue = boidCount
         countLabel?.stringValue = "\(boidCount)"
         cameraSlider?.doubleValue = Double(cameraIntensity)
-        cameraLabel?.stringValue = cameraIntensity.formatted(.number.precision(.fractionLength(2)))
+        cameraLabel?.stringValue = fmt2(cameraIntensity)
         refreshModeIntensityControls()
     }
 
@@ -708,13 +715,13 @@ final class MurmurationSaverView: ScreenSaverView {
         let special = intensity(for: mode, kind: .special)
 
         flowSlider?.doubleValue = Double(flow)
-        flowLabel?.stringValue = flow.formatted(.number.precision(.fractionLength(2)))
+        flowLabel?.stringValue = fmt2(flow)
 
         chaosSlider?.doubleValue = Double(chaos)
-        chaosLabel?.stringValue = chaos.formatted(.number.precision(.fractionLength(2)))
+        chaosLabel?.stringValue = fmt2(chaos)
 
         specialSlider?.doubleValue = Double(special)
-        specialLabel?.stringValue = special.formatted(.number.precision(.fractionLength(2)))
+        specialLabel?.stringValue = fmt2(special)
     }
 
     @objc
@@ -732,28 +739,28 @@ final class MurmurationSaverView: ScreenSaverView {
 
     @objc
     private func cameraChanged(_ sender: NSSlider) {
-        cameraLabel?.stringValue = CGFloat(sender.doubleValue).formatted(.number.precision(.fractionLength(2)))
+        cameraLabel?.stringValue = fmt2(CGFloat(sender.doubleValue))
     }
 
     @objc
     private func flowChanged(_ sender: NSSlider) {
         let value = CGFloat(sender.doubleValue)
         setIntensity(value, for: mode, kind: .flow)
-        flowLabel?.stringValue = value.formatted(.number.precision(.fractionLength(2)))
+        flowLabel?.stringValue = fmt2(value)
     }
 
     @objc
     private func chaosChanged(_ sender: NSSlider) {
         let value = CGFloat(sender.doubleValue)
         setIntensity(value, for: mode, kind: .chaos)
-        chaosLabel?.stringValue = value.formatted(.number.precision(.fractionLength(2)))
+        chaosLabel?.stringValue = fmt2(value)
     }
 
     @objc
     private func specialChanged(_ sender: NSSlider) {
         let value = CGFloat(sender.doubleValue)
         setIntensity(value, for: mode, kind: .special)
-        specialLabel?.stringValue = value.formatted(.number.precision(.fractionLength(2)))
+        specialLabel?.stringValue = fmt2(value)
     }
 
     @objc
@@ -776,7 +783,7 @@ final class MurmurationSaverView: ScreenSaverView {
         initializeBoids(in: bounds)
 
         guard let sheet = configSheet else { return }
-        NSApplication.shared.endSheet(sheet, returnCode: .OK)
+        sheet.sheetParent?.endSheet(sheet, returnCode: .OK)
         sheet.orderOut(nil)
     }
 
@@ -785,7 +792,7 @@ final class MurmurationSaverView: ScreenSaverView {
         loadDefaults()
         refreshControls()
         guard let sheet = configSheet else { return }
-        NSApplication.shared.endSheet(sheet, returnCode: .cancel)
+        sheet.sheetParent?.endSheet(sheet, returnCode: .cancel)
         sheet.orderOut(nil)
     }
 }
@@ -832,4 +839,8 @@ private func *(lhs: CGVector, rhs: CGFloat) -> CGVector {
 
 private func +=(lhs: inout CGVector, rhs: CGVector) {
     lhs = lhs + rhs
+}
+
+private func fmt2(_ value: CGFloat) -> String {
+    String(format: "%.2f", Double(value))
 }
